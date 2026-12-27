@@ -1,0 +1,292 @@
+package dev.arkinos.home
+
+import android.app.*
+import android.content.*
+import android.content.pm.ResolveInfo
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Build
+import android.text.*
+import android.view.*
+import android.widget.*
+
+class MainActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
+    private val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+    private val wallpapers = listOf("Alpine dusk", "Blue silence", "Outer orbit", "Evergreen")
+    private var apps = listOf<ResolveInfo>()
+    private var selected = ""
+    private lateinit var wallpaper: ImageView
+    private lateinit var strip: LinearLayout
+    private lateinit var heading: TextView
+    private lateinit var manage: TextView
+    private var motion
+        get() = prefs.getBoolean("motion",true)
+        set(value) { prefs.edit().putBoolean("motion",value).apply() }
+    private fun dp(n:Int) = (n*resources.displayMetrics.density).toInt()
+    private fun color(hex:String) = Color.parseColor("#"+hex)
+    private fun panel(fill:String, radius:Int=14, stroke:String="26FFFFFF",width:Int=1) =
+        GradientDrawable().apply {
+            setColor(color(fill)); cornerRadius=dp(radius).toFloat()
+            setStroke(dp(width),color(stroke))
+        }
+    private fun label(s:String,size:Int,bold:Boolean=false) = TextView(this).apply {
+        text=s; textSize=size.toFloat(); setTextColor(Color.WHITE)
+        typeface=Typeface.create(if(bold) "sans-serif-medium" else "sans-serif",0)
+        gravity=Gravity.CENTER_VERTICAL; isSingleLine=true; ellipsize=TextUtils.TruncateAt.END
+    }
+    private fun FrameLayout.place(v:View,x:Int,y:Int,w:Int,h:Int) {
+        addView(v, FrameLayout.LayoutParams(dp(w),dp(h)).apply {
+            leftMargin=dp(x); topMargin=dp(y)
+        })
+    }
+    private fun View.action(radius:Int=14, scale:Float=1.03f, onFocus:()->Unit={}, click:()->Unit) {
+        isFocusable=true
+        setOnClickListener { click() }
+        setOnFocusChangeListener { _,active ->
+            val factor=if(active) scale else 1f
+            animate().cancel()
+            if(motion) animate().scaleX(factor).scaleY(factor).setDuration(150).start()
+            else { scaleX=factor; scaleY=factor }
+            foreground=if(active) panel("12FFFFFF",radius,if(this is FrameLayout) "77DFFF" else "FFFFFF",2) else null
+            if(active) onFocus()
+        }
+    }
+    private fun ResolveInfo.name() = loadLabel(packageManager).toString()
+    private fun ResolveInfo.id() = activityInfo.packageName
+    private fun pinned(app:ResolveInfo)=prefs.getBoolean("pin."+app.id(),false)
+    private fun open(intent:Intent) {
+        try { startActivity(intent) }
+        catch(e:Exception) {
+            if(e !is ActivityNotFoundException && e !is SecurityException) throw e
+            Toast.makeText(this,"Unavailable on this TV",Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun launch(app:ResolveInfo) {
+        selected=app.id()
+        open(Intent(query).setClassName(app.id(),app.activityInfo.name).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+    }
+    private fun updateWallpaper() {
+        val i=prefs.getInt("wall",0)
+        val bitmap=if(i==0) assets.open("alpine.jpg").use { BitmapFactory.decodeStream(it) }
+            else landscape(i,1440)
+        wallpaper.setImageBitmap(bitmap)
+        if(motion) { wallpaper.alpha=.45f; wallpaper.animate().alpha(1f).setDuration(320).start() }
+    }
+    private fun refresh() {
+        val rank=listOf("com.google.android.youtube.tv","com.google.android.youtube.tvmusic",
+            "com.android.vending","com.google.android.play.games","com.android.tv.settings")
+        apps=packageManager.queryIntentActivities(query,0)
+            .filter { it.id()!=packageName && it.activityInfo.exported }.distinctBy { it.id() }
+            .sortedWith(compareBy<ResolveInfo>({ !pinned(it) },{rank.indexOf(it.id()).let { n->if(n<0) 99 else n }},{it.name()}))
+        strip.removeAllViews()
+        heading.text=if(apps.any(::pinned)) "Favourites & apps" else "Your apps"
+        if(apps.isEmpty()) {
+            strip.addView(label("No TV apps installed",16)); manage.requestFocus(); return
+        }
+        var first:View?=null
+        for(app in apps) {
+            val tile=FrameLayout(this).apply {
+                contentDescription=app.name()
+                background=panel("BF292D40",15)
+                clipToOutline=true
+                val banner=app.activityInfo.loadBanner(packageManager) ?: app.activityInfo.applicationInfo.loadBanner(packageManager)
+                if(banner!=null) {
+                    addView(ImageView(context).apply { setImageDrawable(banner); scaleType=ImageView.ScaleType.CENTER_CROP },-1,-1)
+                } else {
+                    val box=LinearLayout(context).apply {
+                        gravity=Gravity.CENTER; orientation=LinearLayout.VERTICAL
+                        addView(ImageView(context).apply { setImageDrawable(app.loadIcon(packageManager)) },dp(42),dp(42))
+                        addView(label(app.name(),14,true).apply {gravity=Gravity.CENTER},dp(144),dp(24))
+                    }
+                    addView(box,-1,-1)
+                }
+                if(pinned(app)) place(label("★",13).apply {gravity=Gravity.CENTER; background=panel("99000000",12)},7,6,22,22)
+                action(15,1.065f,{ selected=app.id() }) { launch(app) }
+                setOnLongClickListener { edit(app); true }
+            }
+            if(first==null || selected==app.id()) first=tile
+            strip.addView(tile,LinearLayout.LayoutParams(dp(158),dp(89)).apply { rightMargin=dp(16) })
+        }
+        strip.post { first?.requestFocusFromTouch() }
+    }
+
+    private fun sheet(title:String, build:LinearLayout.(Dialog)->Unit) {
+        val dialog=Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+        val overlay=FrameLayout(this).apply { setBackgroundColor(color("55040B1A"));setOnClickListener { dialog.dismiss() } }
+        val body=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL; isClickable=true
+            setPadding(dp(24),dp(30),dp(24),dp(30))
+            addView(label(title,25,true),-1,dp(54))
+        }
+        val scroller=ScrollView(this).apply {
+            isFillViewport=true; background=panel("F7111523",22)
+            addView(body)
+        }
+        overlay.place(scroller,562,12,386,516)
+        body.build(dialog)
+        body.row("Close") { dialog.dismiss() }
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.setContentView(overlay); dialog.show()
+        if(motion) { scroller.translationX=dp(30).toFloat(); scroller.alpha=0f
+            scroller.animate().translationX(0f).alpha(1f).setDuration(175).start() }
+        body.post { body.getChildAt(1)?.requestFocusFromTouch() }
+    }
+    private fun LinearLayout.row(name:String, click:()->Unit) {
+        val v=label(name,16).apply {
+            setPadding(dp(16),0,dp(16),0); background=panel("12FFFFFF",12,"10FFFFFF")
+            action(12,1.01f,click=click)
+        }
+        addView(v,LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin=dp(8) })
+    }
+    private fun edit(app:ResolveInfo) = sheet(app.name()) { dialog ->
+        row(if(pinned(app)) "Remove from favourites" else "Add to favourites") {
+            prefs.edit().putBoolean("pin."+app.id(),!pinned(app)).apply()
+            selected=app.id(); dialog.dismiss(); refresh()
+        }
+        row("Open app") { dialog.dismiss(); launch(app) }
+        row("App info") { dialog.dismiss(); open(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.id()))) }
+    }
+    private fun manageApps() = sheet("Manage apps") { d ->
+        apps.forEach { a -> row((if(pinned(a)) "★   " else "")+a.name()) { d.dismiss(); edit(a) } }
+    }
+    private fun deviceInfo() = sheet("Device info") { _ ->
+        val ram = ActivityManager.MemoryInfo()
+        getSystemService(ActivityManager::class.java).getMemoryInfo(ram)
+        val disk = android.os.StatFs(filesDir.absolutePath)
+        val display = resources.displayMetrics
+        fun size(bytes:Long) = android.text.format.Formatter.formatFileSize(this@MainActivity,bytes)
+        fun item(key:String,value:String) {
+            val line=LinearLayout(context).apply {
+                gravity=Gravity.CENTER_VERTICAL
+                addView(label(key,14).apply { setTextColor(color("BBC5DA")) },dp(106),-2)
+                addView(label(value,15,true).apply {
+                    gravity=Gravity.END or Gravity.CENTER_VERTICAL
+                    isSingleLine=false
+                },LinearLayout.LayoutParams(0,-2,1f))
+            }
+            addView(line,-1,dp(39))
+        }
+        item("ArkinOS","0.4   ·   Preview")
+        item("Model",Build.MODEL)
+        item("Device",Build.DEVICE)
+        item("Android",Build.VERSION.RELEASE+"   ·   API "+Build.VERSION.SDK_INT)
+        item("CPU ABI",Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown")
+        item("Display",display.widthPixels.toString()+" × "+display.heightPixels)
+        item("Usable RAM",size(ram.totalMem))
+        item("Data space",size(disk.availableBytes)+" free of "+size(disk.totalBytes))
+    }
+    private fun settings() = sheet("Settings") { d ->
+        row("Wallpaper     ·     "+wallpapers[prefs.getInt("wall",0)]) {
+            d.dismiss()
+            sheet("Wallpaper") { chooser ->
+                wallpapers.forEachIndexed { i,name ->
+                    row(name+if(i==prefs.getInt("wall",0)) "    ✓" else "") {
+                        prefs.edit().putInt("wall",i).apply(); chooser.dismiss(); updateWallpaper()
+                    }
+                }
+            }
+        }
+        row("Manage apps") { d.dismiss(); manageApps() }
+        row("Reduce motion     ·     "+if(motion) "Off" else "On") {
+            motion=!motion; d.dismiss()
+            Toast.makeText(this@MainActivity,if(motion) "Animations on" else "Motion reduced",Toast.LENGTH_SHORT).show()
+        }
+        row("Device info") { d.dismiss(); deviceInfo() }
+        row("Android TV settings") { d.dismiss(); open(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+    }
+    private fun search() = sheet("Search apps") { d ->
+        val field=EditText(context).apply {
+            hint="Type an app name"; isSingleLine=true; textSize=17f
+            imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        }
+        addView(field,-1,dp(50))
+        val results=LinearLayout(context).apply {orientation=LinearLayout.VERTICAL}
+        addView(results)
+        fun filter() {
+            results.removeAllViews()
+            val term=field.text.toString().trim()
+            apps.filter { it.name().contains(term,true) }.forEach { a ->
+                results.row(a.name()) { d.dismiss(); launch(a) }
+            }
+            if(results.childCount==0) results.addView(label("No matching apps",15),-1,dp(48))
+        }
+        field.addTextChangedListener(object:TextWatcher {
+            override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int) {}
+            override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int) {}
+            override fun afterTextChanged(s:Editable?) { filter() }
+        })
+        field.setOnEditorActionListener { _,_,_ ->
+            if(results.childCount==1) results.getChildAt(0).performClick()
+            else results.getChildAt(0)?.requestFocus()
+            true
+        }
+        filter()
+    }
+    override fun onCreate(state:Bundle?) {
+        super.onCreate(state)
+        val root=FrameLayout(this)
+        wallpaper=ImageView(this).apply { scaleType=ImageView.ScaleType.CENTER_CROP }
+        root.addView(wallpaper,-1,-1); updateWallpaper()
+        root.addView(View(this).apply {
+            background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(color("64071021"),color("16071021"),color("00071021"),color("58061121"),color("FA060B16")))
+        },-1,-1)
+        root.addView(View(this).apply {
+            background=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(color("4B09142B"),0,0))
+        },-1,-1)
+        val mark=object:View(this) {
+            override fun onDraw(c:Canvas) {
+                val p=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.WHITE;strokeCap=Paint.Cap.ROUND}
+                c.scale(width/30f,height/30f); p.strokeWidth=4f
+                c.drawLine(3f,25f,15f,4f,p); c.drawLine(15f,4f,27f,25f,p)
+                c.drawLine(13f,24f,17f,17f,p)
+            }
+        }
+        root.place(mark,49,32,27,27)
+        root.place(label("ArkinOS",21,true),84,26,162,39)
+        fun tool(text:String,icon:Int,fn:()->Unit)=label(text,15,true).apply {
+            background=panel("60202A40",21); gravity=Gravity.CENTER
+            val glyph=getDrawable(icon)!!.mutate()
+            glyph.setTint(Color.WHITE); glyph.setBounds(0,0,dp(20),dp(20))
+            setCompoundDrawables(glyph,null,null,null); compoundDrawablePadding=dp(7)
+            setPadding(dp(14),0,dp(17),0); action(21,click=fn)
+        }
+        root.place(tool("Search",android.R.drawable.ic_menu_search,::search),650,26,120,40)
+        root.place(tool("Settings",android.R.drawable.ic_menu_preferences,::settings),780,26,131,40)
+        val time=TextClock(this).apply {
+            format12Hour="h:mm";format24Hour="HH:mm"; textSize=82f; letterSpacing=-.045f
+            typeface=Typeface.create("sans-serif-light",0);setTextColor(Color.WHITE);gravity=Gravity.CENTER_VERTICAL
+        }
+        root.place(time,46,128,332,105)
+        val date=TextClock(this).apply {
+            format12Hour="EEEE, d MMMM";format24Hour=format12Hour
+            textSize=19f;setTextColor(Color.WHITE);gravity=Gravity.CENTER_VERTICAL
+        }
+        root.place(date,53,227,420,32)
+        heading=label("Your apps",21,true)
+        root.place(heading,53,324,400,40)
+        manage=label("Manage  ›",15,true).apply {
+            gravity=Gravity.CENTER; background=panel("450D1525",16)
+            action(16,click=::manageApps)
+        }
+        root.place(manage,818,328,89,32)
+        strip=LinearLayout(this).apply {
+            gravity=Gravity.CENTER_VERTICAL; setPadding(dp(10),0,dp(10),0)
+        }
+        val scroll=HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled=false; isFocusable=false; isHorizontalFadingEdgeEnabled=false; setFadingEdgeLength(0)
+            addView(strip,ViewGroup.LayoutParams(-2,-1))
+        }
+        root.place(scroll,43,366,874,116)
+        setContentView(root)
+    }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+}
