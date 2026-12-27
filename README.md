@@ -2,7 +2,7 @@
 
 A quiet home screen for Android TV. Pin your favourite apps, find them by name, and change the scenery without signing in or loading a recommendation feed.
 
-**v0.6 preview** · Kotlin · Tested on the Android 16 TV emulator
+**v0.7 preview** · Kotlin · Tested on the Android 16 TV emulator
 
 ![ArkinOS home screen with an alpine sunset, clock and installed TV apps](docs/screenshots/home.png)
 
@@ -41,6 +41,14 @@ The short logo animation runs on app launch. Turn on **Settings → Reduce motio
 ## Add and organise apps
 
 Choose **Manage → Get apps from Play Store** on images that include Google Play. Sign in if required and install a compatible TV app. ArkinOS refreshes the list on return. Only apps advertising a TV launcher activity appear. Use Manage to move an app within its group, hide it from Home or show it again. Hidden apps remain installed and searchable. App info opens Android’s management controls.
+
+Choose **Manage → an app → Check for updates in Play Store** to open its listing. Google Play handles account sign-in, compatibility, installation and updates. The shortcut does not determine whether an update is available.
+
+## Storage and memory
+
+Open **Settings → Storage & memory** and choose **Refresh** to sample the data volume and system RAM. These readings cover the device, not just ArkinOS. On devices Android classifies as low RAM, the launcher decodes the photo at half width and height and renders generated scenery at 960 pixels wide.
+
+![Storage and memory on the Android TV emulator](docs/screenshots/dashboard.png)
 
 ## Optional Home bridge
 

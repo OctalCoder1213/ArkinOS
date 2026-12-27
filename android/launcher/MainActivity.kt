@@ -71,8 +71,12 @@ class MainActivity : Activity() {
     }
     private fun updateWallpaper() {
         val i=prefs.getInt("wall",0)
-        val bitmap=if(i==0) assets.open("alpine.jpg").use { BitmapFactory.decodeStream(it) }
-            else landscape(i,1440)
+        val lowRam=getSystemService(ActivityManager::class.java).isLowRamDevice
+        val bitmap=if(i==0) assets.open("alpine.jpg").use {
+            BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply {
+                inSampleSize=if(lowRam) 2 else 1
+            })
+        } else landscape(i,if(lowRam) 960 else 1440)
         wallpaper.setImageBitmap(bitmap)
         if(motion) { wallpaper.alpha=.45f; wallpaper.animate().alpha(1f).setDuration(320).start() }
     }
@@ -127,7 +131,7 @@ class MainActivity : Activity() {
         strip.post { first?.requestFocusFromTouch() }
     }
 
-    private fun sheet(title:String, build:LinearLayout.(Dialog)->Unit) {
+    private fun sheet(title:String, back:(()->Unit)?=null, build:LinearLayout.(Dialog)->Unit) {
         val dialog=Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen)
         val overlay=FrameLayout(this).apply { setBackgroundColor(color("55040B1A"));setOnClickListener { dialog.dismiss() } }
         val body=LinearLayout(this).apply {
@@ -136,26 +140,36 @@ class MainActivity : Activity() {
             addView(label(title,25,true),-1,dp(54))
         }
         val scroller=ScrollView(this).apply {
-            isFillViewport=true; background=panel("F7111523",22)
+            isFillViewport=true; background=panel("F2151C2C",22,"50C8DEFF")
             addView(body)
         }
         overlay.place(scroller,562,12,386,516)
         body.build(dialog)
+        if(back!=null) {
+            dialog.setOnCancelListener { back() }
+            body.row("‹   Back") { dialog.dismiss(); back() }
+        }
         body.row("Close") { dialog.dismiss() }
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         dialog.setContentView(overlay); dialog.show()
         if(motion) { scroller.translationX=dp(30).toFloat(); scroller.alpha=0f
             scroller.animate().translationX(0f).alpha(1f).setDuration(175).start() }
-        body.post { body.getChildAt(1)?.requestFocusFromTouch() }
+        body.post { body.focusablesFirst() }
+    }
+    private fun LinearLayout.focusablesFirst() {
+        for(i in 1 until childCount) if(getChildAt(i).isFocusable) {
+            getChildAt(i).requestFocusFromTouch()
+            break
+        }
     }
     private fun LinearLayout.row(name:String, click:()->Unit) {
         val v=label(name,16).apply {
             setPadding(dp(16),0,dp(16),0); background=panel("12FFFFFF",12,"10FFFFFF")
             action(12,1.01f,click=click)
         }
-        addView(v,LinearLayout.LayoutParams(-1,dp(48)).apply { topMargin=dp(8) })
+        addView(v,LinearLayout.LayoutParams(-1,dp(43)).apply { topMargin=dp(6) })
     }
-    private fun edit(app:ResolveInfo) = sheet(app.name()) { dialog ->
+    private fun edit(app:ResolveInfo):Unit = sheet(app.name(), { manageApps() }) { dialog ->
         row(if(pinned(app)) "Remove from favourites" else "Add to favourites") {
             prefs.edit().putBoolean("pin."+app.id(),!pinned(app)).apply()
             selected=app.id(); dialog.dismiss(); refresh()
@@ -169,15 +183,21 @@ class MainActivity : Activity() {
         if(index>0) row("Move left") { dialog.dismiss(); move(app,-1) }
         if(index>=0 && index<group.lastIndex) row("Move right") { dialog.dismiss(); move(app,1) }
         row("Open app") { dialog.dismiss(); launch(app) }
+        if(apps.any { it.id()=="com.android.vending" } && app.id() !in listOf("com.android.tv.settings","com.android.vending")) {
+            row("Check for updates in Play Store") {
+                dialog.dismiss()
+                open(Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id="+app.id())).setPackage("com.android.vending"))
+            }
+        }
         row("App info") { dialog.dismiss(); open(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.id()))) }
     }
-    private fun manageApps() = sheet("Manage apps") { d ->
+    private fun manageApps():Unit = sheet("Manage apps") { d ->
         apps.find { it.id()=="com.android.vending" }?.let { store ->
             row("Get apps from Play Store") { d.dismiss(); launch(store) }
         }
         apps.forEach { a -> row((if(hidden(a)) "Hidden   ·   " else if(pinned(a)) "★   " else "")+a.name()) { d.dismiss(); edit(a) } }
     }
-    private fun deviceInfo() = sheet("Device info") { _ ->
+    private fun deviceInfo():Unit = sheet("Device info",::settings) { _ ->
         val ram = ActivityManager.MemoryInfo()
         getSystemService(ActivityManager::class.java).getMemoryInfo(ram)
         val disk = android.os.StatFs(filesDir.absolutePath)
@@ -194,7 +214,7 @@ class MainActivity : Activity() {
             }
             addView(line,-1,dp(39))
         }
-        item("ArkinOS","0.6   ·   Preview")
+        item("ArkinOS","0.7   ·   Preview")
         item("Model",Build.MODEL)
         item("Device",Build.DEVICE)
         item("Android",Build.VERSION.RELEASE+"   ·   API "+Build.VERSION.SDK_INT)
@@ -202,6 +222,42 @@ class MainActivity : Activity() {
         item("Display",display.widthPixels.toString()+" × "+display.heightPixels)
         item("Usable RAM",size(ram.totalMem))
         item("Data space",size(disk.availableBytes)+" free of "+size(disk.totalBytes))
+    }
+    private fun resourcesPanel():Unit = sheet("Storage & memory",::settings) { dialog ->
+        val manager=getSystemService(ActivityManager::class.java)
+        val memory=ActivityManager.MemoryInfo()
+        val disk=android.os.StatFs(filesDir.absolutePath)
+        fun size(n:Long)=android.text.format.Formatter.formatFileSize(this@MainActivity,n)
+        fun meter(name:String,tint:String):(Long,Long)->Unit {
+            val box=LinearLayout(context).apply {
+                orientation=LinearLayout.VERTICAL
+                background=panel("18FFFFFF",15)
+                setPadding(dp(16),dp(9),dp(16),dp(10))
+            }
+            val caption=label("",16,true)
+            val bar=ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal).apply {
+                max=100; progressTintList=android.content.res.ColorStateList.valueOf(color(tint))
+            }
+            val detail=label("",14).apply { setTextColor(color("CED9EF")) }
+            box.addView(caption,-1,dp(31)); box.addView(bar,-1,dp(15)); box.addView(detail,-1,dp(30))
+            addView(box,LinearLayout.LayoutParams(-1,dp(100)).apply { topMargin=dp(9) })
+            return { free,total ->
+                val used=if(total>0) ((total-free)*100/total).toInt().coerceIn(0,100) else 0
+                caption.text=name+"     ·     "+used+"% used"
+                bar.progress=used
+                detail.text=size(free)+" available of "+size(total)
+            }
+        }
+        val storage=meter("App storage","83DFFF")
+        val ram=meter("System RAM","9AE4C8")
+        fun sample() {
+            manager.getMemoryInfo(memory)
+            disk.restat(filesDir.absolutePath)
+            storage(disk.availableBytes,disk.totalBytes)
+            ram(memory.availMem,memory.totalMem)
+        }
+        sample()
+        row("Refresh") { sample() }
     }
     private lateinit var time:TextClock
     private lateinit var date:TextClock
@@ -214,10 +270,10 @@ class MainActivity : Activity() {
         date.visibility=time.visibility
     }
 
-    private fun settings() = sheet("Settings") { d ->
+    private fun settings():Unit = sheet("Settings") { d ->
         row("Wallpaper     ·     "+wallpapers[prefs.getInt("wall",0)]) {
             d.dismiss()
-            sheet("Wallpaper") { chooser ->
+            sheet("Wallpaper",::settings) { chooser ->
                 wallpapers.forEachIndexed { i,name ->
                     row(name+if(i==prefs.getInt("wall",0)) "    ✓" else "") {
                         prefs.edit().putInt("wall",i).apply(); chooser.dismiss(); updateWallpaper()
@@ -227,7 +283,7 @@ class MainActivity : Activity() {
         }
         row("Clock     ·     "+clockModes[prefs.getInt("clock",0)]) {
             d.dismiss()
-            sheet("Clock & date") { chooser ->
+            sheet("Clock & date",::settings) { chooser ->
                 clockModes.forEachIndexed { i,name ->
                     row(name+if(i==prefs.getInt("clock",0)) "    ✓" else "") {
                         prefs.edit().putInt("clock",i).apply()
@@ -242,6 +298,7 @@ class MainActivity : Activity() {
             motion=!motion; d.dismiss()
             Toast.makeText(this@MainActivity,if(motion) "Animations on" else "Motion reduced",Toast.LENGTH_SHORT).show()
         }
+        row("Storage & memory") { d.dismiss(); resourcesPanel() }
         row("Device info") { d.dismiss(); deviceInfo() }
         row("Android TV settings") { d.dismiss(); open(Intent(android.provider.Settings.ACTION_SETTINGS)) }
     }

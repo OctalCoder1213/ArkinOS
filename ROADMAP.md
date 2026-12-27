@@ -1,8 +1,9 @@
 # ArkinOS roadmap
 
-## Available in v0.6
+## Available in v0.7
 
 - TV home screen with remote navigation, local app search and persistent favourites
+- Storage and RAM dashboard, low-memory wallpaper sizing and per-app Play Store links
 - App reordering, hiding, Play Store shortcut and optional Mac Home bridge
 - App launch animation and clock preferences
 - Four wallpapers, reduced motion and app information controls
@@ -27,4 +28,4 @@ If the stick cannot safely run a custom image, keep the app usable and evaluate 
 
 ## Longer term
 
-A system release would need reproducible builds, signed updates and recovery testing. An optional assistant could run inference off the TV and request only explicitly permitted actions. No assistant or update service ships in v0.6.
+A system release would need reproducible builds, signed updates and recovery testing. An optional assistant could run inference off the TV and request only explicitly permitted actions. No assistant or update service ships in v0.7.
