@@ -1,8 +1,9 @@
 # ArkinOS roadmap
 
-## Available in v0.4
+## Available in v0.5
 
 - TV home screen with remote navigation, local app search and persistent favourites
+- App launch animation and clock preferences
 - Four wallpapers, reduced motion and app information controls
 - Device info panel and a read-only ADB report
 
@@ -25,4 +26,4 @@ If the stick cannot safely run a custom image, keep the app usable and evaluate 
 
 ## Longer term
 
-A system release would need reproducible builds, signed updates and recovery testing. An optional assistant could run inference off the TV and request only explicitly permitted actions. No assistant or update service ships in v0.4.
+A system release would need reproducible builds, signed updates and recovery testing. An optional assistant could run inference off the TV and request only explicitly permitted actions. No assistant or update service ships in v0.5.

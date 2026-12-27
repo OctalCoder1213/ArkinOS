@@ -2,7 +2,7 @@
 
 A quiet home screen for Android TV. Pin your favourite apps, find them by name, and change the scenery without signing in or loading a recommendation feed.
 
-**v0.4 preview** · Kotlin · Tested on the Android 16 TV emulator
+**v0.5 preview** · Kotlin · Tested on the Android 16 TV emulator
 
 ![ArkinOS home screen with an alpine sunset, clock and installed TV apps](docs/screenshots/home.png)
 
@@ -31,9 +31,12 @@ The script checks the virtual device name, creates a local debug key in `.build/
 | Find an app | Select **Search** and type part of its name. |
 | Pin a favourite | Choose **Manage**, select an app, then choose **Add to favourites**. |
 | Change the look | Open **Settings** to pick one of four wallpapers or reduce motion. |
+| Set the clock | Choose **Settings → Clock** for system time format, 12-hour, 24-hour or hidden. |
 | Inspect the device | Open **Settings → Device info** for Android version, CPU architecture, display, usable RAM and data storage. |
 
 ![Device info panel showing the Android TV emulator's specifications](docs/screenshots/info.png)
+
+The short logo animation runs on app launch. Turn on **Settings → Reduce motion** to skip it. Android TV still controls device startup.
 
 ## Check hardware
 

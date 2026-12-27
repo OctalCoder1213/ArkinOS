@@ -170,7 +170,7 @@ class MainActivity : Activity() {
             }
             addView(line,-1,dp(39))
         }
-        item("ArkinOS","0.4   ·   Preview")
+        item("ArkinOS","0.5   ·   Preview")
         item("Model",Build.MODEL)
         item("Device",Build.DEVICE)
         item("Android",Build.VERSION.RELEASE+"   ·   API "+Build.VERSION.SDK_INT)
@@ -179,6 +179,17 @@ class MainActivity : Activity() {
         item("Usable RAM",size(ram.totalMem))
         item("Data space",size(disk.availableBytes)+" free of "+size(disk.totalBytes))
     }
+    private lateinit var time:TextClock
+    private lateinit var date:TextClock
+    private val clockModes=listOf("System", "12-hour", "24-hour", "Hidden")
+    private fun applyClock() {
+        val mode=prefs.getInt("clock",0)
+        time.format12Hour=if(mode==2) "HH:mm" else "h:mm"
+        time.format24Hour=if(mode==1) "h:mm" else "HH:mm"
+        time.visibility=if(mode==3) View.GONE else View.VISIBLE
+        date.visibility=time.visibility
+    }
+
     private fun settings() = sheet("Settings") { d ->
         row("Wallpaper     ·     "+wallpapers[prefs.getInt("wall",0)]) {
             d.dismiss()
@@ -186,6 +197,18 @@ class MainActivity : Activity() {
                 wallpapers.forEachIndexed { i,name ->
                     row(name+if(i==prefs.getInt("wall",0)) "    ✓" else "") {
                         prefs.edit().putInt("wall",i).apply(); chooser.dismiss(); updateWallpaper()
+                    }
+                }
+            }
+        }
+        row("Clock     ·     "+clockModes[prefs.getInt("clock",0)]) {
+            d.dismiss()
+            sheet("Clock & date") { chooser ->
+                clockModes.forEachIndexed { i,name ->
+                    row(name+if(i==prefs.getInt("clock",0)) "    ✓" else "") {
+                        prefs.edit().putInt("clock",i).apply()
+                        applyClock()
+                        chooser.dismiss()
                     }
                 }
             }
@@ -258,12 +281,12 @@ class MainActivity : Activity() {
         }
         root.place(tool("Search",android.R.drawable.ic_menu_search,::search),650,26,120,40)
         root.place(tool("Settings",android.R.drawable.ic_menu_preferences,::settings),780,26,131,40)
-        val time=TextClock(this).apply {
+        time=TextClock(this).apply {
             format12Hour="h:mm";format24Hour="HH:mm"; textSize=82f; letterSpacing=-.045f
             typeface=Typeface.create("sans-serif-light",0);setTextColor(Color.WHITE);gravity=Gravity.CENTER_VERTICAL
         }
         root.place(time,46,128,332,105)
-        val date=TextClock(this).apply {
+        date=TextClock(this).apply {
             format12Hour="EEEE, d MMMM";format24Hour=format12Hour
             textSize=19f;setTextColor(Color.WHITE);gravity=Gravity.CENTER_VERTICAL
         }
@@ -283,7 +306,31 @@ class MainActivity : Activity() {
             addView(strip,ViewGroup.LayoutParams(-2,-1))
         }
         root.place(scroll,43,366,874,116)
+        applyClock()
         setContentView(root)
+        if(state==null && motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            // Animate the existing logo and controls without blocking input.
+            mark.translationX=dp(417).toFloat()
+            mark.translationY=dp(224).toFloat()
+            mark.scaleX=2.4f
+            mark.scaleY=2.4f
+            mark.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .setStartDelay(100).setDuration(470).start()
+            for (i in root.indexOfChild(mark)+1 until root.childCount) {
+                val v=root.getChildAt(i)
+                v.alpha=0f
+                v.translationY=dp(10).toFloat()
+                android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
+                    android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y,0f),
+                    android.animation.PropertyValuesHolder.ofFloat(View.ALPHA,1f)
+                ).apply {
+                    startDelay=if(v===scroll) 330L else 250L
+                    duration=280L
+                    start()
+                }
+            }
+        }
     }
     override fun onResume() {
         super.onResume()
