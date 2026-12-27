@@ -76,19 +76,32 @@ class MainActivity : Activity() {
         wallpaper.setImageBitmap(bitmap)
         if(motion) { wallpaper.alpha=.45f; wallpaper.animate().alpha(1f).setDuration(320).start() }
     }
+    private fun hidden(app:ResolveInfo)=prefs.getBoolean("hide."+app.id(),false)
+    private fun move(app:ResolveInfo,delta:Int) {
+        val group=apps.filter { !hidden(it) && pinned(it)==pinned(app) }.toMutableList()
+        val index=group.indexOf(app)
+        if(index<0 || index+delta !in group.indices) return
+        java.util.Collections.swap(group,index,index+delta)
+        val order=prefs.edit()
+        group.forEachIndexed { i,a -> order.putInt("pos."+a.id(),i) }
+        order.apply()
+        selected=app.id()
+        refresh()
+    }
     private fun refresh() {
         val rank=listOf("com.google.android.youtube.tv","com.google.android.youtube.tvmusic",
             "com.android.vending","com.google.android.play.games","com.android.tv.settings")
         apps=packageManager.queryIntentActivities(query,0)
             .filter { it.id()!=packageName && it.activityInfo.exported }.distinctBy { it.id() }
-            .sortedWith(compareBy<ResolveInfo>({ !pinned(it) },{rank.indexOf(it.id()).let { n->if(n<0) 99 else n }},{it.name()}))
+            .sortedWith(compareBy<ResolveInfo>({ !pinned(it) },{prefs.getInt("pos."+it.id(),Int.MAX_VALUE)},{rank.indexOf(it.id()).let { n->if(n<0) 99 else n }},{it.name()}))
         strip.removeAllViews()
-        heading.text=if(apps.any(::pinned)) "Favourites & apps" else "Your apps"
-        if(apps.isEmpty()) {
-            strip.addView(label("No TV apps installed",16)); manage.requestFocus(); return
+        val visible=apps.filterNot(::hidden)
+        heading.text=if(visible.any(::pinned)) "Favourites & apps" else "Your apps"
+        if(visible.isEmpty()) {
+            strip.addView(label("Use Manage to add or restore apps",16)); manage.requestFocus(); return
         }
         var first:View?=null
-        for(app in apps) {
+        for(app in visible) {
             val tile=FrameLayout(this).apply {
                 contentDescription=app.name()
                 background=panel("BF292D40",15)
@@ -147,11 +160,22 @@ class MainActivity : Activity() {
             prefs.edit().putBoolean("pin."+app.id(),!pinned(app)).apply()
             selected=app.id(); dialog.dismiss(); refresh()
         }
+        row(if(hidden(app)) "Show on Home" else "Hide from Home") {
+            prefs.edit().putBoolean("hide."+app.id(),!hidden(app)).apply()
+            dialog.dismiss(); refresh()
+        }
+        val group=apps.filter { !hidden(it) && pinned(it)==pinned(app) }
+        val index=group.indexOf(app)
+        if(index>0) row("Move left") { dialog.dismiss(); move(app,-1) }
+        if(index>=0 && index<group.lastIndex) row("Move right") { dialog.dismiss(); move(app,1) }
         row("Open app") { dialog.dismiss(); launch(app) }
         row("App info") { dialog.dismiss(); open(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+app.id()))) }
     }
     private fun manageApps() = sheet("Manage apps") { d ->
-        apps.forEach { a -> row((if(pinned(a)) "★   " else "")+a.name()) { d.dismiss(); edit(a) } }
+        apps.find { it.id()=="com.android.vending" }?.let { store ->
+            row("Get apps from Play Store") { d.dismiss(); launch(store) }
+        }
+        apps.forEach { a -> row((if(hidden(a)) "Hidden   ·   " else if(pinned(a)) "★   " else "")+a.name()) { d.dismiss(); edit(a) } }
     }
     private fun deviceInfo() = sheet("Device info") { _ ->
         val ram = ActivityManager.MemoryInfo()
@@ -170,7 +194,7 @@ class MainActivity : Activity() {
             }
             addView(line,-1,dp(39))
         }
-        item("ArkinOS","0.5   ·   Preview")
+        item("ArkinOS","0.6   ·   Preview")
         item("Model",Build.MODEL)
         item("Device",Build.DEVICE)
         item("Android",Build.VERSION.RELEASE+"   ·   API "+Build.VERSION.SDK_INT)

@@ -2,7 +2,7 @@
 
 A quiet home screen for Android TV. Pin your favourite apps, find them by name, and change the scenery without signing in or loading a recommendation feed.
 
-**v0.5 preview** · Kotlin · Tested on the Android 16 TV emulator
+**v0.6 preview** · Kotlin · Tested on the Android 16 TV emulator
 
 ![ArkinOS home screen with an alpine sunset, clock and installed TV apps](docs/screenshots/home.png)
 
@@ -37,6 +37,14 @@ The script checks the virtual device name, creates a local debug key in `.build/
 ![Device info panel showing the Android TV emulator's specifications](docs/screenshots/info.png)
 
 The short logo animation runs on app launch. Turn on **Settings → Reduce motion** to skip it. Android TV still controls device startup.
+
+## Add and organise apps
+
+Choose **Manage → Get apps from Play Store** on images that include Google Play. Sign in if required and install a compatible TV app. ArkinOS refreshes the list on return. Only apps advertising a TV launcher activity appear. Use Manage to move an app within its group, hide it from Home or show it again. Hidden apps remain installed and searchable. App info opens Android’s management controls.
+
+## Optional Home bridge
+
+On the tested Android 16 image, double-click `Home-Bridge.command` on the Mac with ArkinOS-Dev running, or run `./Home-Bridge.command emulator-5554` with the correct emulator ID. Leave its Terminal open. The helper listens to Android activity resume events without saving them. When the stock launcher comes forward, including via Back, it reopens ArkinOS. The stock screen can appear briefly. Press Control-C to stop. This does not replace the default launcher, run at boot or support physical TVs.
 
 ## Check hardware
 
