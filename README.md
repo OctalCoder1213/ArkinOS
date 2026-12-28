@@ -2,7 +2,7 @@
 
 A quiet home screen for Android TV. Pin your favourite apps, find them by name, and change the scenery without signing in or loading a recommendation feed.
 
-**v0.8 preview** · Kotlin · Tested on the Android 16 TV emulator
+**v0.9 preview** · Kotlin · Tested on the Android 16 TV emulator
 
 ![ArkinOS home screen with an alpine sunset, clock and installed TV apps](docs/screenshots/home.png)
 
@@ -57,7 +57,7 @@ Choose **Manage → an app → Check for updates in Play Store** to open its lis
 
 ## Storage and memory
 
-Open **Settings → Storage & memory** and choose **Refresh** to sample the data volume and system RAM. These readings cover the device, not just ArkinOS. On devices Android classifies as low RAM, the launcher decodes the photo at half width and height and renders generated scenery at 960 pixels wide.
+Open **Settings → Storage & memory** and choose **Refresh** to sample the data volume and system RAM. These readings cover the device, not just ArkinOS. **Settings → Lite mode** turns off launcher animations, halves the photo dimensions, requests 16-bit photo decoding and renders drawn wallpapers at 800 pixels wide. It defaults on if Android flags low RAM or reports at most 1,280 MiB of usable memory. A manual choice takes precedence and survives restarts. Turning it off restores the previous motion preference.
 
 ![Storage and memory on the Android TV emulator](docs/screenshots/dashboard.png)
 

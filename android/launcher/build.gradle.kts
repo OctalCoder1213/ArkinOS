@@ -10,8 +10,8 @@ android {
         applicationId = "dev.arkinos.home"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     // Preserve the existing emulator install and preferences on the original Mac.

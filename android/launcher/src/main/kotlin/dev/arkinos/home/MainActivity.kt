@@ -22,8 +22,15 @@ class MainActivity : Activity() {
     private lateinit var strip: LinearLayout
     private lateinit var heading: TextView
     private lateinit var manage: TextView
+    private val constrained by lazy {
+        val manager=getSystemService(ActivityManager::class.java)
+        val info=ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        manager.isLowRamDevice || info.totalMem in 1L..(1280L * 1024 * 1024)
+    }
+    private val lite get()=prefs.getBoolean("lite",constrained)
     private var motion
-        get() = prefs.getBoolean("motion",true)
+        get() = !lite && prefs.getBoolean("motion",true)
         set(value) { prefs.edit().putBoolean("motion",value).apply() }
     private fun dp(n:Int) = (n*resources.displayMetrics.density).toInt()
     private fun color(hex:String) = Color.parseColor("#"+hex)
@@ -72,12 +79,15 @@ class MainActivity : Activity() {
     }
     private fun updateWallpaper() {
         val i=prefs.getInt("wall",0)
-        val lowRam=getSystemService(ActivityManager::class.java).isLowRamDevice
+        val lowRam=lite
+        wallpaper.animate().cancel()
+        wallpaper.alpha=1f
         val bitmap=if(i==0) assets.open("alpine.jpg").use {
             BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply {
                 inSampleSize=if(lowRam) 2 else 1
+                if(lowRam) inPreferredConfig=Bitmap.Config.RGB_565
             })
-        } else landscape(i,if(lowRam) 960 else 1440)
+        } else landscape(i,if(lowRam) 800 else 1440)
         wallpaper.setImageBitmap(bitmap)
         if(motion) { wallpaper.alpha=.45f; wallpaper.animate().alpha(1f).setDuration(320).start() }
     }
@@ -225,7 +235,7 @@ class MainActivity : Activity() {
             }
             addView(line,-1,dp(39))
         }
-        item("ArkinOS","0.8   ·   Preview")
+        item("ArkinOS","0.9   ·   Preview")
         item("Model",Build.MODEL)
         item("Device",Build.DEVICE)
         item("Android",Build.VERSION.RELEASE+"   ·   API "+Build.VERSION.SDK_INT)
@@ -305,7 +315,13 @@ class MainActivity : Activity() {
             }
         }
         row("Manage apps") { d.dismiss(); manageApps() }
-        row("Reduce motion     ·     "+if(motion) "Off" else "On") {
+        row("Lite mode     ·     "+if(lite) "On" else "Off") {
+            prefs.edit().putBoolean("lite",!lite).apply()
+            d.dismiss()
+            updateWallpaper()
+            Toast.makeText(this@MainActivity,if(lite) "Lite mode on • Smaller wallpapers and no animations" else "Lite mode off",Toast.LENGTH_SHORT).show()
+        }
+        if(!lite) row("Reduce motion     ·     "+if(motion) "Off" else "On") {
             motion=!motion; d.dismiss()
             Toast.makeText(this@MainActivity,if(motion) "Animations on" else "Motion reduced",Toast.LENGTH_SHORT).show()
         }

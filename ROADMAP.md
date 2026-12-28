@@ -1,6 +1,6 @@
 # ArkinOS roadmap
 
-## Available in v0.8
+## Available in v0.9
 
 - Gradle wrapper and Android Studio project with a Linux CI build
 
@@ -29,4 +29,8 @@ If the stick cannot safely run a custom image, keep the app usable and evaluate 
 
 ## Longer term
 
-A system release would need reproducible builds, signed updates and recovery testing. An optional assistant could run inference off the TV and request only explicitly permitted actions. No assistant or update service ships in v0.8.
+A system release would need reproducible builds, signed updates and recovery testing. An optional assistant could run inference off the TV and request only explicitly permitted actions. No assistant or update service ships in v0.9.
+
+## v0.9 emulator measurements
+
+Three cold launches per mode on ArkinOS-Dev (Android 16, 1080p, Alpine dusk). After each launch, wait 1.2 seconds and read total PSS from adb dumpsys meminfo. Median PSS fell from 48,504 to 42,013 KiB with Lite mode. Median Android activity launch time was 229 ms versus 234 ms. These results do not predict Fire TV playback or startup performance.
