@@ -2,7 +2,7 @@
 
 A quiet home screen for Android TV. Pin your favourite apps, find them by name, and change the scenery without signing in or loading a recommendation feed.
 
-**v0.7 preview** · Kotlin · Tested on the Android 16 TV emulator
+**v0.8 preview** · Kotlin · Tested on the Android 16 TV emulator
 
 ![ArkinOS home screen with an alpine sunset, clock and installed TV apps](docs/screenshots/home.png)
 

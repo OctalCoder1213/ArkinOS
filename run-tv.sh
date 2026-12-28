@@ -16,6 +16,6 @@ if ! [[ "$serial" =~ ^emulator-[0-9]+$ ]] || ! adb -s "$serial" emu avd name | t
   echo 'Start ArkinOS-Dev and check adb devices.' >&2
   exit 1
 fi
-./gradlew :launcher:assembleDebug
+./gradlew --no-watch-fs :launcher:assembleDebug
 adb -s "$serial" install -r android/launcher/build/outputs/apk/debug/launcher-debug.apk
 adb -s "$serial" shell am start -W --activity-clear-top -n dev.arkinos.home/.MainActivity

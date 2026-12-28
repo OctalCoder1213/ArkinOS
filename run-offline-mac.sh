@@ -18,7 +18,7 @@ fi
 "$kotlin/bin/kotlinc" ../android/launcher/src/main/kotlin/dev/arkinos/home/*.kt -classpath "$platform" -jvm-target 1.8 -d home.jar
 java -cp "$studio/plugins/android/lib/r8.jar" com.android.tools.r8.D8 --min-api 28 --lib "$platform" home.jar "$kotlin/lib/kotlin-stdlib.jar" --output .
 sed 's/<manifest /<manifest package="dev.arkinos.home" /' ../android/launcher/src/main/AndroidManifest.xml > debug-manifest.xml
-"$tools/aapt2" link -I "$platform" --manifest debug-manifest.xml --min-sdk-version 28 --target-sdk-version 36 --version-code 7 --version-name 0.7 -A ../android/launcher/src/main/assets -o base.apk
+"$tools/aapt2" link -I "$platform" --manifest debug-manifest.xml --min-sdk-version 28 --target-sdk-version 36 --version-code 8 --version-name 0.8 -A ../android/launcher/src/main/assets -o base.apk
 zip -q base.apk classes.dex
 "$tools/zipalign" -f 4 base.apk aligned.apk
 "$tools/apksigner" sign --ks debug.jks --ks-pass pass:android --out home.apk aligned.apk

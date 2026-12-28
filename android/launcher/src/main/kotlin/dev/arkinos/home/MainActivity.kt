@@ -50,7 +50,8 @@ class MainActivity : Activity() {
             animate().cancel()
             if(motion) animate().scaleX(factor).scaleY(factor).setDuration(150).start()
             else { scaleX=factor; scaleY=factor }
-            foreground=if(active) panel("12FFFFFF",radius,if(this is FrameLayout) "77DFFF" else "FFFFFF",2) else null
+            if(this is FrameLayout) translationZ=if(active) dp(6).toFloat() else 0f
+            foreground=if(active) panel("12FFFFFF",radius,if(this is FrameLayout) "86E9FF" else "FFFFFF",if(this is FrameLayout) 3 else 2) else null
             if(active) onFocus()
         }
     }
@@ -92,14 +93,23 @@ class MainActivity : Activity() {
         selected=app.id()
         refresh()
     }
+    private data class TileKey(val component:String, val apk:String, val name:String, val favourite:Boolean)
+    private var rendered:List<TileKey>?=null
     private fun refresh() {
         val rank=listOf("com.google.android.youtube.tv","com.google.android.youtube.tvmusic",
             "com.android.vending","com.google.android.play.games","com.android.tv.settings")
         apps=packageManager.queryIntentActivities(query,0)
             .filter { it.id()!=packageName && it.activityInfo.exported }.distinctBy { it.id() }
             .sortedWith(compareBy<ResolveInfo>({ !pinned(it) },{prefs.getInt("pos."+it.id(),Int.MAX_VALUE)},{rank.indexOf(it.id()).let { n->if(n<0) 99 else n }},{it.name()}))
-        strip.removeAllViews()
         val visible=apps.filterNot(::hidden)
+        val keys=visible.map { TileKey(it.id()+"/"+it.activityInfo.name,
+            it.activityInfo.applicationInfo.sourceDir,it.name(),pinned(it)) }
+        if(keys==rendered) {
+            strip.post { strip.findViewWithTag<View>(selected)?.requestFocusFromTouch() }
+            return
+        }
+        rendered=keys
+        strip.removeAllViews()
         heading.text=if(visible.any(::pinned)) "Favourites & apps" else "Your apps"
         if(visible.isEmpty()) {
             strip.addView(label("Use Manage to add or restore apps",16)); manage.requestFocus(); return
@@ -107,6 +117,7 @@ class MainActivity : Activity() {
         var first:View?=null
         for(app in visible) {
             val tile=FrameLayout(this).apply {
+                tag=app.id()
                 contentDescription=app.name()
                 background=panel("BF292D40",15)
                 clipToOutline=true
@@ -122,7 +133,7 @@ class MainActivity : Activity() {
                     addView(box,-1,-1)
                 }
                 if(pinned(app)) place(label("★",13).apply {gravity=Gravity.CENTER; background=panel("99000000",12)},7,6,22,22)
-                action(15,1.065f,{ selected=app.id() }) { launch(app) }
+                action(15,1.075f,{ selected=app.id() }) { launch(app) }
                 setOnLongClickListener { edit(app); true }
             }
             if(first==null || selected==app.id()) first=tile
@@ -214,7 +225,7 @@ class MainActivity : Activity() {
             }
             addView(line,-1,dp(39))
         }
-        item("ArkinOS","0.7   ·   Preview")
+        item("ArkinOS","0.8   ·   Preview")
         item("Model",Build.MODEL)
         item("Device",Build.DEVICE)
         item("Android",Build.VERSION.RELEASE+"   ·   API "+Build.VERSION.SDK_INT)
@@ -344,8 +355,8 @@ class MainActivity : Activity() {
                 intArrayOf(color("4B09142B"),0,0))
         },-1,-1)
         val mark=object:View(this) {
+            private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.WHITE;strokeCap=Paint.Cap.ROUND}
             override fun onDraw(c:Canvas) {
-                val p=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.WHITE;strokeCap=Paint.Cap.ROUND}
                 c.scale(width/30f,height/30f); p.strokeWidth=4f
                 c.drawLine(3f,25f,15f,4f,p); c.drawLine(15f,4f,27f,25f,p)
                 c.drawLine(13f,24f,17f,17f,p)
@@ -353,15 +364,36 @@ class MainActivity : Activity() {
         }
         root.place(mark,49,32,27,27)
         root.place(label("ArkinOS",21,true),84,26,162,39)
-        fun tool(text:String,icon:Int,fn:()->Unit)=label(text,15,true).apply {
-            background=panel("60202A40",21); gravity=Gravity.CENTER
-            val glyph=getDrawable(icon)!!.mutate()
-            glyph.setTint(Color.WHITE); glyph.setBounds(0,0,dp(20),dp(20))
-            setCompoundDrawables(glyph,null,null,null); compoundDrawablePadding=dp(7)
-            setPadding(dp(14),0,dp(17),0); action(21,click=fn)
+        fun tool(text:String,searchIcon:Boolean,fn:()->Unit)=LinearLayout(this).apply {
+            gravity=Gravity.CENTER
+            background=panel("54131B31",21,"42FFFFFF")
+            contentDescription=text
+            val icon=object:View(context) {
+                private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color=Color.WHITE; style=Paint.Style.STROKE; strokeWidth=2f; strokeCap=Paint.Cap.ROUND
+                }
+                override fun onDraw(c:Canvas) {
+                    c.scale(width/24f,height/24f)
+                    if(searchIcon) {
+                        c.drawCircle(10f,10f,7f,pen)
+                        c.drawLine(15f,15f,21f,21f,pen)
+                    } else {
+                        for(i in 0..2) {
+                            val y=5f+7*i
+                            val x=if(i==1) 15f else 9f
+                            c.drawLine(2f,y,x-2.5f,y,pen)
+                            c.drawCircle(x,y,2.5f,pen)
+                            c.drawLine(x+2.5f,y,22f,y,pen)
+                        }
+                    }
+                }
+            }
+            addView(icon,dp(18),dp(18))
+            addView(label(text,15,true).apply { setPadding(dp(9),0,0,0) })
+            action(21,click=fn)
         }
-        root.place(tool("Search",android.R.drawable.ic_menu_search,::search),650,26,120,40)
-        root.place(tool("Settings",android.R.drawable.ic_menu_preferences,::settings),780,26,131,40)
+        root.place(tool("Search",true,::search),650,26,120,40)
+        root.place(tool("Settings",false,::settings),780,26,131,40)
         time=TextClock(this).apply {
             format12Hour="h:mm";format24Hour="HH:mm"; textSize=82f; letterSpacing=-.045f
             typeface=Typeface.create("sans-serif-light",0);setTextColor(Color.WHITE);gravity=Gravity.CENTER_VERTICAL
@@ -386,6 +418,8 @@ class MainActivity : Activity() {
             isHorizontalScrollBarEnabled=false; isFocusable=false; isHorizontalFadingEdgeEnabled=false; setFadingEdgeLength(0)
             addView(strip,ViewGroup.LayoutParams(-2,-1))
         }
+        val dock=View(this).apply { background=panel("381B273C",24,"36FFFFFF") }
+        root.place(dock,39,365,882,118)
         root.place(scroll,43,366,874,116)
         applyClock()
         setContentView(root)
@@ -406,7 +440,7 @@ class MainActivity : Activity() {
                     android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y,0f),
                     android.animation.PropertyValuesHolder.ofFloat(View.ALPHA,1f)
                 ).apply {
-                    startDelay=if(v===scroll) 330L else 250L
+                    startDelay=if(v===scroll || v===dock) 330L else 250L
                     duration=280L
                     start()
                 }
