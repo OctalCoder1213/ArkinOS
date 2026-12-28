@@ -2,6 +2,8 @@
 
 ## Available in v0.7
 
+- Gradle wrapper and Android Studio project with a Linux CI build
+
 - TV home screen with remote navigation, local app search and persistent favourites
 - Storage and RAM dashboard, low-memory wallpaper sizing and per-app Play Store links
 - App reordering, hiding, Play Store shortcut and optional Mac Home bridge
@@ -11,7 +13,6 @@
 
 ## Next up
 
-- Make the build portable with a Gradle wrapper and a documented SDK setup.
 - Test focus, search, launch and return on multiple screen sizes. Record startup time and memory use before adding more animation.
 - Investigate default Home behaviour on supported test devices. The current emulator prioritises its built-in launcher.
 

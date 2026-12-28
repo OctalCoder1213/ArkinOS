@@ -2,3 +2,9 @@
 *.jks
 *.apk
 .DS_Store
+.gradle/
+.kotlin/
+.idea/
+**/build/
+local.properties
+*.iml

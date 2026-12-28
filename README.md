@@ -8,20 +8,31 @@ A quiet home screen for Android TV. Pin your favourite apps, find them by name, 
 
 ArkinOS is the first part of a longer project to build an open-source TV operating system. Today it runs as a launcher app. The emulator keeps its stock Home button behaviour. No Fire TV firmware is included, and compatibility with the Fire TV Stick HD is still unknown. See the [roadmap](ROADMAP.md) for the hardware questions that need answers first.
 
-## Try it on a Mac
+## Build on macOS, Windows or Linux
 
-The current build script targets the development setup below. It uses Android Studio's bundled Java, Kotlin and D8 tools directly, so a different installation layout may require changes to [run-tv.sh](run-tv.sh).
+Open the repository root in Android Studio, or use the included Gradle wrapper. Install JDK 17 or newer (the tested Mac uses Android Studio’s bundled JDK 25), Android SDK Platform 37.0, Build Tools 36.0.0 and Platform Tools. Set `JAVA_HOME` to the JDK and `ANDROID_HOME` to the SDK for command-line use. The first build downloads Gradle and plugin dependencies.
 
-1. Install Android Studio in Applications. The tested version is Rabbit 3 with SDK Platform 37.0 and Build Tools 36.0.0 in the default SDK location. Make sure `adb` is on your PATH.
-2. In Device Manager, create a **Television (1080p)** emulator named `ArkinOS-Dev` using the Android TV ARM64 API 36 image. Start it and wait for Android TV to load.
-3. From the project folder, run the following commands. Replace the emulator ID with the one in your device list.
+| Platform | Build from the repository root |
+| --- | --- |
+| macOS or Linux | `./gradlew :launcher:assembleDebug` |
+| Windows PowerShell | `.\gradlew.bat :launcher:assembleDebug` |
+
+The debug APK is written to `android/launcher/build/outputs/apk/debug/launcher-debug.apk`. The Android Gradle plugin handles Kotlin compilation and debug signing. Existing developers with a local `.build/debug.jks` from the original build retain that signing identity. Never commit signing keys.
+
+## Run on Android TV
+
+In Android Studio Device Manager, start a **Television (1080p)** emulator. The tested profile is named `ArkinOS-Dev` with an Android TV ARM64 API 36 image. Select the launcher module and the virtual TV in Android Studio and click Run. For the named emulator on macOS or Linux, you can also use the following shortcut. Substitute the ID from `adb devices`.
 
 ```sh
 adb devices
 ./run-tv.sh emulator-5554
 ```
 
-The script checks the virtual device name, creates a local debug key in `.build/`, builds the APK, installs it and opens ArkinOS. To reopen it without rebuilding, double-click [Open-ArkinOS.command](Open-ArkinOS.command) in Finder.
+The script checks the emulator name before building and installing. On macOS, double-click [Open-ArkinOS.command](Open-ArkinOS.command) to reopen the installed app.
+
+If Gradle dependencies are unavailable on the original Mac, `./run-offline-mac.sh` uses the bundled Android Studio Rabbit 3 compiler and installed SDK. This fallback is specific to that Mac setup. Use the Gradle wrapper for normal builds.
+
+[Android CI](.github/workflows/android.yml) builds a debug APK on Linux on pushes and pull requests. It does not publish or sign a release.
 
 ## Explore the home screen
 
@@ -66,8 +77,8 @@ The example reports virtual hardware. Storage figures cover the data volume. Mis
 
 ## Project notes
 
-- [MainActivity.kt](android/launcher/MainActivity.kt) handles navigation, app discovery, search, settings and local preferences. The launcher requests no network permission. Streaming apps manage their own sign-in and playback.
-- [Scenery.kt](android/launcher/Scenery.kt) draws three wallpapers locally. Alpine Dusk is an AI-generated image bundled with the app.
+- [MainActivity.kt](android/launcher/src/main/kotlin/dev/arkinos/home/MainActivity.kt) handles navigation, app discovery, search, settings and local preferences. The launcher requests no network permission. Streaming apps manage their own sign-in and playback.
+- [Scenery.kt](android/launcher/src/main/kotlin/dev/arkinos/home/Scenery.kt) draws three wallpapers locally. Alpine Dusk is an AI-generated image bundled with the app.
 - App banners come from installed apps. Third-party names and logos in the screenshots belong to their respective owners.
 
 ArkinOS is licensed under the [Apache License 2.0](LICENSE).
